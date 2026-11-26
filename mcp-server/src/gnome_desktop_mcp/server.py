@@ -1,14 +1,19 @@
 """MCP server for GNOME desktop automation."""
 
 import json
-from mcp.server.fastmcp import FastMCP
+
+try:
+    # mcp 2.x renamed FastMCP to MCPServer.
+    from mcp.server.mcpserver import MCPServer
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as MCPServer
 from gnome_desktop_mcp.dbus_client import (
     DbusClient, AutomationDisabledError, ExtensionNotFoundError,
     WindowNotFoundError, ScreenshotFailedError, InputFailedError,
 )
 from gnome_desktop_mcp.utils import friendly_to_keyval, translate_combo, file_to_base64, cleanup_file
 
-mcp = FastMCP(
+mcp = MCPServer(
     "gnome-desktop-automation",
     instructions="GNOME desktop automation: screenshots, window management, input injection",
 )

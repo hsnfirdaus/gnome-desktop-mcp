@@ -58,7 +58,10 @@ class DbusClient:
         try:
             from dasbus.connection import SessionMessageBus
             bus = SessionMessageBus()
-            self._proxy = bus.get_proxy(BUS_NAME, OBJECT_PATH)
+            # Bind to our interface explicitly. Otherwise dasbus may resolve
+            # methods such as Ping to org.freedesktop.DBus.Peer.Ping, which
+            # exists on every object and makes a missing extension look alive.
+            self._proxy = bus.get_proxy(BUS_NAME, OBJECT_PATH, IFACE)
         except Exception as e:
             raise ExtensionNotFoundError(
                 "GNOME Shell extension not installed or not enabled. "
@@ -71,6 +74,13 @@ class DbusClient:
             return getattr(self._proxy, method)(*args, timeout=self.TIMEOUT_MS)
         except DBusError as e:
             raise _translate_error(e) from e
+        except AttributeError as e:
+            # The object path/interface is not exported, so the member is
+            # unknown to the proxy.
+            raise ExtensionNotFoundError(
+                "GNOME Shell extension not installed or not enabled. "
+                "Install desktop-automation@gnomemcp.github.io and restart GNOME Shell."
+            ) from e
         except TimeoutError as e:
             raise ExtensionNotFoundError(
                 "Extension not responding -- GNOME Shell may be busy"

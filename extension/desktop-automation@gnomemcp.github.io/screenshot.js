@@ -89,12 +89,20 @@ export function pickColor(x, y, invocation) {
 
     screenshot.pick_color(x, y, (source, result) => {
         try {
-            const color = screenshot.pick_color_finish(result);
-            invocation.return_value(GLib.Variant.new('(ddd)', [
-                color.red / 255.0,
-                color.green / 255.0,
-                color.blue / 255.0,
-            ]));
+            // GJS returns [success, color]; older Shell versions return a
+            // ClutterColor (channels 0-255), newer ones a Cogl.Color
+            // (channels 0-1). Normalise both to 0-1.
+            const result_value = screenshot.pick_color_finish(result);
+            const values = Array.isArray(result_value) ? result_value : [result_value];
+            const picked = values.find(v => v && typeof v.red === 'number') ??
+                values[values.length - 1];
+            if (!picked)
+                throw new Error('pick_color_finish returned no color');
+            const channels = [picked.red, picked.green, picked.blue];
+            const color = channels[0] > 1.0
+                ? channels.map(c => c / 255.0)
+                : channels;
+            invocation.return_value(GLib.Variant.new('(ddd)', color));
         } catch (e) {
             invocation.return_error_literal(
                 Gio.DBusError, Gio.DBusError.FAILED,

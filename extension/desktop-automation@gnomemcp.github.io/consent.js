@@ -5,7 +5,10 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 export function showConsentDialog(onAccept, onCancel) {
     const dialog = new ModalDialog.ModalDialog({ destroyOnClose: true });
 
-    const content = new St.BoxLayout({ vertical: true, style: 'spacing: 12px;' });
+    const content = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        style: 'spacing: 12px;',
+    });
 
     content.add_child(new St.Label({
         text: 'Desktop Automation',

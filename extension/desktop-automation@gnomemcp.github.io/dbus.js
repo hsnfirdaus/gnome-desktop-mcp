@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Screenshot from './screenshot.js';
 import * as Windows from './windows.js';
 import * as Input from './input.js';
@@ -166,6 +167,14 @@ const INTERFACE_XML = `
 
 const ERROR_DOMAIN = 'io.github.gnomemcp.DesktopAutomation.Error';
 
+function _unmaximize(win) {
+    // GNOME 50+ dropped the flags argument from Meta.Window.unmaximize().
+    if (win.unmaximize.length > 0)
+        win.unmaximize(Meta.MaximizeFlags.BOTH);
+    else
+        win.unmaximize();
+}
+
 export class DbusService {
     constructor() {
         this._enabled = false;
@@ -235,7 +244,9 @@ export class DbusService {
         }
         const wasMinimized = win.minimized;
         if (wasMinimized) win.unminimize();
-        win.activate(global.get_current_time());
+        // Use the shell helper so the overview/calendar are closed and the
+        // window's workspace is activated when necessary.
+        Main.activateWindow(win, global.get_current_time());
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
             const onComplete = wasMinimized ? () => win.minimize() : null;
             Screenshot.screenshotWindow(includeCursor, includeFrame, invocation, onComplete);
@@ -293,8 +304,16 @@ export class DbusService {
                 `${ERROR_DOMAIN}.WindowNotFound: No window with ID ${windowId}`);
             return;
         }
-        win.activate(global.get_current_time());
-        invocation.return_value(GLib.Variant.new('(b)', [true]));
+        Main.activateWindow(win, global.get_current_time());
+        // Give the compositor a moment to move keyboard focus before the
+        // caller starts injecting input (focus_window + type_text is a common
+        // sequence). Hide the overview again in case the startup animation
+        // re-opened it.
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            Main.overview.hide();
+            invocation.return_value(GLib.Variant.new('(b)', [true]));
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     MoveResizeWindowAsync([windowId, x, y, width, height], invocation) {
@@ -309,7 +328,7 @@ export class DbusService {
             ? win.get_maximized() !== 0
             : (win.maximized_horizontally || win.maximized_vertically || false);
         if (isMaximized)
-            win.unmaximize(Meta.MaximizeFlags.BOTH);
+            _unmaximize(win);
         win.move_resize_frame(false, x, y, width, height);
         invocation.return_value(GLib.Variant.new('(b)', [true]));
     }
@@ -346,7 +365,11 @@ export class DbusService {
                 `${ERROR_DOMAIN}.WindowNotFound: No window with ID ${windowId}`);
             return;
         }
-        win.maximize(Meta.MaximizeFlags.BOTH);
+        // GNOME 50+ dropped the flags argument from Meta.Window.maximize().
+        if (win.maximize.length > 0)
+            win.maximize(Meta.MaximizeFlags.BOTH);
+        else
+            win.maximize();
         invocation.return_value(GLib.Variant.new('(b)', [true]));
     }
 
@@ -358,7 +381,7 @@ export class DbusService {
                 `${ERROR_DOMAIN}.WindowNotFound: No window with ID ${windowId}`);
             return;
         }
-        win.unmaximize(Meta.MaximizeFlags.BOTH);
+        _unmaximize(win);
         invocation.return_value(GLib.Variant.new('(b)', [true]));
     }
 

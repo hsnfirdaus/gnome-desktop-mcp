@@ -4,6 +4,7 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { DbusService, INTERFACE_XML } from './dbus.js';
 import { AutomationIndicator } from './indicator.js';
 import { showConsentDialog } from './consent.js';
+import { destroyVirtualDevices } from './input.js';
 
 const OBJECT_PATH = '/io/github/gnomemcp/DesktopAutomation';
 
@@ -44,6 +45,7 @@ export default class DesktopAutomationExtension extends Extension {
             this._dbus.unexport();
             this._dbus = null;
         }
+        destroyVirtualDevices();
         this._service = null;
         this._settings = null;
         console.log('[DesktopAutomation] Extension disabled');
